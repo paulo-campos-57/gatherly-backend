@@ -1,6 +1,7 @@
 import { UnauthorizedException } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +24,10 @@ describe('AuthService', () => {
     signAsync: vi.fn(),
   };
 
+  const configServiceMock = {
+    get: vi.fn((_key: string, defaultValue?: string) => defaultValue),
+  };
+
   const passwordHasherMock = {
     hash: vi.fn<PasswordHasher['hash']>(),
     verify: vi.fn<PasswordHasher['verify']>(),
@@ -41,6 +46,10 @@ describe('AuthService', () => {
         {
           provide: JwtService,
           useValue: jwtServiceMock,
+        },
+        {
+          provide: ConfigService,
+          useValue: configServiceMock,
         },
         {
           provide: PASSWORD_HASHER,

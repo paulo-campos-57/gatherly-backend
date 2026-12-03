@@ -1,5 +1,6 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 
 import {
@@ -15,6 +16,7 @@ export class AuthService {
   constructor(
     private readonly userRepository: UserRepository,
     private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
 
     @Inject(PASSWORD_HASHER)
     private readonly passwordHasher: PasswordHasher,
@@ -47,7 +49,7 @@ export class AuthService {
     return {
       accessToken,
       tokenType: 'Bearer',
-      expiresIn: '24h',
+      expiresIn: this.configService.get<string>('auth.jwtExpiresIn', '24h'),
       user: {
         id: user.id,
         name: user.name,

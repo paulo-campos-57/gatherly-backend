@@ -138,6 +138,24 @@ describe('UserService', () => {
       expect(passwordHasherMock.hash).not.toHaveBeenCalled();
       expect(userRepositoryMock.create).not.toHaveBeenCalled();
     });
+
+    it('deve lançar ConflictException quando o banco rejeitar por chave duplicada', async () => {
+      userRepositoryMock.findByEmail.mockResolvedValue(null);
+      userRepositoryMock.findByUsername.mockResolvedValue(null);
+      passwordHasherMock.hash.mockResolvedValue('$argon2id$v=19$hash-exemplo');
+      userRepositoryMock.create.mockRejectedValue({ code: 11000 });
+
+      await expect(
+        userService.create({
+          name: 'Novo Usuário',
+          email: 'novo@example.com',
+          username: 'novo_usuario',
+          password: 'SenhaSegura123',
+        }),
+      ).rejects.toThrow(
+        new ConflictException('E-mail ou username já está em uso'),
+      );
+    });
   });
 
   describe('findAll', () => {

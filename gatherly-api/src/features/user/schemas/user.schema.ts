@@ -35,7 +35,10 @@ export class User {
 
   @Prop({
     required: true,
-    select: false,
+    unique: true,
+    lowercase: true,
+    trim: true,
+    index: true,
   })
   username: string;
 

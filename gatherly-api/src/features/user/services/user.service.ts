@@ -44,7 +44,7 @@ export class UserService {
       typeof err === 'object' &&
       err !== null &&
       'code' in err &&
-      err.code === 1100;
+      err.code === 11000;
 
     if (conflictCondition)
       throw new ConflictException('E-mail ou username já está em uso');
@@ -64,24 +64,19 @@ export class UserService {
 
     const passwordHash = await this.passwordHasher.hash(createUserDto.password);
 
-    const user = await this.userRepository.create({
-      ...createUserDto,
-      email,
-      username,
-      password: passwordHash,
-    });
+    try {
+      const user = await this.userRepository.create({
+        ...createUserDto,
+        email,
+        username,
+        password: passwordHash,
+      });
 
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      username: user.username,
-      bio: user.bio,
-      avatarUrl: user.avatarUrl,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
+      return this.toResponse(user);
+    } catch (err) {
+      this.handleDuplicateKey(err);
+      throw err;
+    }
   }
 
   async findAll() {
