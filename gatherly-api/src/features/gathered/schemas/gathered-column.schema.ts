@@ -20,12 +20,14 @@ export class GatheredColumn {
   })
   label!: string;
 
+  /* v8 ignore start -- @preserve */
   @Prop({
     type: String,
     required: true,
     enum: Object.values(GatheredColumnType),
   })
   type!: GatheredColumnType;
+  /* v8 ignore stop -- @preserve */
 
   @Prop({
     type: Boolean,

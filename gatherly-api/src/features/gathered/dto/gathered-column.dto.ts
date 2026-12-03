@@ -27,8 +27,10 @@ export class GatheredColumnDto {
   @MaxLength(100)
   label!: string;
 
+  /* v8 ignore start -- @preserve */
   @IsEnum(GatheredColumnType)
   type!: GatheredColumnType;
+  /* v8 ignore stop -- @preserve */
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()

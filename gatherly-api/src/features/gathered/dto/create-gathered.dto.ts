@@ -5,6 +5,7 @@ import {
   ArrayUnique,
   IsArray,
   IsNotEmpty,
+  IsOptional,
   IsString,
   MaxLength,
   ValidateNested,
@@ -20,6 +21,14 @@ export class CreateGatheredDto {
   @IsNotEmpty()
   @MaxLength(100)
   name!: string;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(1000)
+  description?: string;
 
   @IsArray()
   @ArrayMinSize(1)

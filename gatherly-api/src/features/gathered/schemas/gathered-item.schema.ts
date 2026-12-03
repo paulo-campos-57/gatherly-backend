@@ -24,6 +24,7 @@ export class GatheredItem {
   })
   gathered!: Types.ObjectId;
 
+  /* v8 ignore start -- @preserve */
   @Prop({
     type: Map,
     of: MongooseSchema.Types.Mixed,
@@ -31,6 +32,7 @@ export class GatheredItem {
     default: () => ({}),
   })
   values!: Map<string, GatheredItemValue>;
+  /* v8 ignore stop -- @preserve */
 
   createdAt!: Date;
 

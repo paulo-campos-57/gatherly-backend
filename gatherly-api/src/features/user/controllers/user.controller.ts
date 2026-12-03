@@ -10,7 +10,6 @@ import {
   Patch,
   Post,
   Query,
-  Request,
   UseGuards,
 } from '@nestjs/common';
 
@@ -21,6 +20,7 @@ import { SearchUserDto } from '../dto/search-user.dto.js';
 
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user.type.js';
 
+import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 
 @Controller('users')
@@ -44,8 +44,8 @@ export class UserController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  getMe(@Request() request: { user: AuthenticatedUser }) {
-    return request.user;
+  getMe(@CurrentUser() user: AuthenticatedUser) {
+    return user;
   }
 
   @Get(':id')

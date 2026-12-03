@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
+import type { HydratedDocument } from 'mongoose';
 
 import {
   GatheredColumn,
@@ -14,12 +14,11 @@ export type GatheredDocument = HydratedDocument<Gathered>;
 })
 export class Gathered {
   @Prop({
-    type: MongooseSchema.Types.ObjectId,
-    ref: 'User',
+    type: String,
     required: true,
     immutable: true,
   })
-  owner!: Types.ObjectId;
+  owner!: string;
 
   @Prop({
     type: String,
