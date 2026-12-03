@@ -21,12 +21,19 @@ gatherly-api/
 │   ├── features/
 │   │   ├── auth/
 │   │   │   ├── controllers/
+│   │   │   ├── decorators/
 │   │   │   ├── dto/
 │   │   │   ├── guards/
 │   │   │   ├── services/
 │   │   │   ├── strategies/
 │   │   │   ├── types/
 │   │   │   └── auth.module.ts
+│   │   ├── gathered/
+│   │   │   ├── dto/
+│   │   │   ├── enums/
+│   │   │   ├── repositories/
+│   │   │   ├── schemas/
+│   │   │   └── gathered.module.ts
 │   │   └── user/
 │   │       ├── controllers/
 │   │       ├── dto/
@@ -43,15 +50,15 @@ gatherly-api/
 │   │   └── hasher/
 │   └── main.ts
 └── test/
-    ├── e2e/
     ├── factories/
-    ├── integration/
-    └── unit/
-        └── features/
-            ├── auth/
-            └── user/
-                └── services/
-                    └── user.service.spec.ts
+    ├── unit/
+    │   └── features/
+    │       ├── auth/
+    │       ├── gathered/
+    │       └── user/
+    │           └── services/
+    │               └── user.service.spec.ts
+    └── app.e2e-spec.ts
 ```
 
 ### Responsibilities
@@ -61,6 +68,7 @@ gatherly-api/
 | `src/features/` | Groups application features and their NestJS modules. |
 | `src/features/auth/` | Handles authentication, login, JWT validation, authentication guards, and related types. |
 | `src/features/user/` | Handles user creation, retrieval, search, updates, and deletion. |
+| `src/features/gathered/` | Handles user collections ("gathereds"): each collection has a name, an optional description, and user-defined columns, and stores items whose values follow those columns. |
 | `src/common/` | Contains genuinely shared components, such as global exception filters. |
 | `src/config/` | Centralizes environment configuration through `registerAs` files under `config/keys/` and the configuration module. |
 | `src/security/` | Provides reusable security capabilities, such as password hashing and verification. |
@@ -75,11 +83,41 @@ Within each feature, files are grouped by responsibility:
 - `repositories/`: persistence queries and operations.
 - `schemas/`: MongoDB/Mongoose document definitions.
 - `guards/`: access checks, such as requiring an authenticated request.
+- `decorators/`: custom decorators, such as `@CurrentUser()`, which injects the authenticated user into the handler.
+- `enums/`: feature-specific enumerations, such as the supported column types.
 - `strategies/`: authentication strategies, such as Passport JWT.
 - `types/`: feature-specific TypeScript types.
 - `<feature>.module.ts`: registration of controllers, providers, imports, and exports.
 
 A feature should contain only the folders it needs. For example, `auth/` does not need a repository folder unless it owns persistence operations.
+
+### Request flow and layer responsibilities
+
+Each request passes through the layers below. Each layer has a single responsibility, so controllers stay limited to delegating to services.
+
+```text
+Request
+  │
+  ├─ JwtAuthGuard ......... is the request authenticated?          → 401
+  ├─ ValidationPipe ....... are body, query, and params valid?     → 400
+  │
+  ├─ Controller ........... receives the input and calls the service
+  ├─ Service .............. business rules                         → 404 / 409 / 422
+  └─ Repository ........... MongoDB queries only
+```
+
+| Layer | Does | Does not |
+|---|---|---|
+| Guard | Checks authentication. | Validate data. |
+| DTO + `ValidationPipe` | Validates the input format: types, lengths, well-formed ids, and patterns. | Query the database. |
+| Controller | Connects the route to the service method. | Contain any logic. |
+| Service | Applies business rules, such as checking ownership and validating item values against the collection columns. | Build MongoDB queries. |
+| Repository | Reads and writes to the database. | Validate input or apply business rules. |
+
+- Route params are validated with DTOs, just like body and query. For example, `@Param() params: GatheredParamsDto` validates `gatheredId` with `@IsMongoId()`, and a malformed id returns `400` before reaching the service.
+- The authenticated user is obtained with `@CurrentUser()` instead of accessing `request.user` directly.
+- Repository operations by id are scoped to their owner (`owner` for collections, `gathered` for items), so a resource belonging to another user behaves as non-existent.
+- Classes used as DTOs in controllers must be imported with a regular `import`, **never `import type`**. With `import type`, the class is erased from the compiled code, and the `ValidationPipe` stops validating the input.
 
 ### Adding or extending a feature
 
@@ -100,16 +138,24 @@ Tests are centralized in `test/`, outside production code. Unit tests mirror the
 
 ```text
 test/
-├── e2e/
 ├── factories/
 │   └── user.factory.ts
-├── integration/
-└── unit/
-    └── features/
-        ├── auth/
-        └── user/
-            └── services/
-                └── user.service.spec.ts
+├── unit/
+│   └── features/
+│       ├── auth/
+│       │   ├── decorators/
+│       │   ├── services/
+│       │   └── strategies/
+│       ├── gathered/
+│       │   ├── dto/
+│       │   ├── repositories/
+│       │   └── schemas/
+│       └── user/
+│           ├── repositories/
+│           ├── schemas/
+│           └── services/
+│               └── user.service.spec.ts
+└── app.e2e-spec.ts
 ```
 
 ### Test categories
@@ -118,10 +164,21 @@ test/
 |---|---|---|---|
 | Unit tests | `test/unit/features/` | Test feature classes in isolation. Examples: user creation, duplicate-user handling, email and username normalization, search results, and authentication decisions. | Mock injected dependencies such as repositories, hashers, and token services. Feature service tests must not require MongoDB, an HTTP server, or external services. |
 | Integration tests | `test/integration/` | Verify cooperation between real components, such as a repository and a test MongoDB, including schemas, queries, indexes, and persistence. | Use controlled dependencies and an isolated test database when required. |
-| E2E tests | `test/e2e/` | Verify complete HTTP flows, such as registration, login, authenticated access, DTO validation, and error responses. | Start the application and use isolated test data. HTTP requests may be sent with `supertest`. |
+| E2E tests | `test/**/*.e2e-spec.ts` | Verify complete HTTP flows, such as registration, login, authenticated access, DTO validation, and error responses. | Start the application and use isolated test data. HTTP requests may be sent with `supertest`. |
 | Factories | `test/factories/` | Generate reusable, predictable test data. For example, `makeUser()` creates user fixtures with optional field overrides. Factories are supporting resources, not a separate test category. | No database, network, or external-service access. |
 
+The `test/integration/` directory does not exist yet; create it when adding the first integration tests. E2E tests are identified by the `.e2e-spec.ts` suffix and run with `npm run test:e2e`, which uses `vitest.config.e2e.ts`.
+
 The project uses Vitest. Feature service unit tests use mocks created with `vi.fn()` to isolate dependencies.
+
+Besides services, unit tests also cover:
+
+- Repositories, with a mocked Mongoose model, verifying the filters, sorting, and options sent to each query.
+- Schemas, by instantiating documents in memory with an isolated `Mongoose` instance and checking defaults, normalization, and `validateSync()` errors, without connecting to MongoDB.
+- DTOs, through a real `ValidationPipe` with the same options as `main.ts`, so the tests reproduce what happens in a request.
+- Decorators, by testing the function passed to `createParamDecorator`.
+
+Some decorated properties with non-primitive types (enums and `Map`) are wrapped in `/* v8 ignore start/stop */`. The Vitest transformer generates an unreachable fallback branch in the decorator metadata of these properties, which is not project code.
 
 ### Commands
 
@@ -178,6 +235,7 @@ import { makeUser } from '@test/factories/user.factory.js';
 - Integration and E2E tests must use isolated data and never access the development database.
 - New or changed business rules must have appropriate tests.
 - E2E tests should cover critical authentication flows and private routes.
+
 ## ✅ Linting and Change Validation
 
 Every change must pass linting and automated tests before being pushed to the repository or merged into the main development branch.
@@ -275,12 +333,19 @@ gatherly-api/
 │   ├── features/
 │   │   ├── auth/
 │   │   │   ├── controllers/
+│   │   │   ├── decorators/
 │   │   │   ├── dto/
 │   │   │   ├── guards/
 │   │   │   ├── services/
 │   │   │   ├── strategies/
 │   │   │   ├── types/
 │   │   │   └── auth.module.ts
+│   │   ├── gathered/
+│   │   │   ├── dto/
+│   │   │   ├── enums/
+│   │   │   ├── repositories/
+│   │   │   ├── schemas/
+│   │   │   └── gathered.module.ts
 │   │   └── user/
 │   │       ├── controllers/
 │   │       ├── dto/
@@ -297,15 +362,15 @@ gatherly-api/
 │   │   └── hasher/
 │   └── main.ts
 └── test/
-    ├── e2e/
     ├── factories/
-    ├── integration/
-    └── unit/
-        └── features/
-            ├── auth/
-            └── user/
-                └── services/
-                    └── user.service.spec.ts
+    ├── unit/
+    │   └── features/
+    │       ├── auth/
+    │       ├── gathered/
+    │       └── user/
+    │           └── services/
+    │               └── user.service.spec.ts
+    └── app.e2e-spec.ts
 ```
 
 ### Responsabilidades
@@ -315,6 +380,7 @@ gatherly-api/
 | `src/features/` | Agrupa as funcionalidades da aplicação e seus módulos NestJS. |
 | `src/features/auth/` | Mantém autenticação, login, validação JWT, guards de autenticação e tipos relacionados. |
 | `src/features/user/` | Mantém criação, consulta, busca, atualização e exclusão de usuários. |
+| `src/features/gathered/` | Mantém as coleções dos usuários ("gathereds"): cada coleção tem nome, descrição opcional e colunas definidas pelo usuário, e armazena itens cujos valores seguem essas colunas. |
 | `src/common/` | Contém componentes realmente compartilhados, como filtros globais de exceção. |
 | `src/config/` | Centraliza as configurações de ambiente, com arquivos `registerAs` em `config/keys/` e o módulo de configuração. |
 | `src/security/` | Oferece recursos reutilizáveis de segurança, como geração e verificação de hashes de senha. |
@@ -329,11 +395,41 @@ Dentro de cada funcionalidade, os arquivos são separados por responsabilidade:
 - `repositories/`: consultas e operações de persistência.
 - `schemas/`: definição dos documentos MongoDB/Mongoose.
 - `guards/`: verificações de acesso, como exigir uma requisição autenticada.
+- `decorators/`: decorators personalizados, como `@CurrentUser()`, que injeta o usuário autenticado no handler.
+- `enums/`: enumerações específicas da funcionalidade, como os tipos de coluna suportados.
 - `strategies/`: estratégias de autenticação, como Passport JWT.
 - `types/`: tipos TypeScript específicos da funcionalidade.
 - `<feature>.module.ts`: registro de controllers, providers, imports e exports.
 
 Cada funcionalidade deve conter somente as pastas necessárias. Por exemplo, `auth/` não precisa de uma pasta de repositories enquanto não possuir operações próprias de persistência.
+
+### Fluxo da requisição e responsabilidade das camadas
+
+Cada requisição passa pelas camadas abaixo. Cada camada tem uma única responsabilidade, de modo que os controllers ficam limitados a delegar para os services.
+
+```text
+Requisição
+  │
+  ├─ JwtAuthGuard ......... a requisição está autenticada?         → 401
+  ├─ ValidationPipe ....... body, query e params são válidos?      → 400
+  │
+  ├─ Controller ........... recebe a entrada e chama o service
+  ├─ Service .............. regras de negócio                      → 404 / 409 / 422
+  └─ Repository ........... somente consultas no MongoDB
+```
+
+| Camada | Faz | Não faz |
+|---|---|---|
+| Guard | Verifica a autenticação. | Validar dados. |
+| DTO + `ValidationPipe` | Valida o formato da entrada: tipos, tamanhos, ids bem formados e padrões. | Consultar o banco. |
+| Controller | Liga a rota ao método do service. | Conter qualquer lógica. |
+| Service | Aplica as regras de negócio, como verificar o dono e validar os valores dos itens contra as colunas da coleção. | Montar consultas do MongoDB. |
+| Repository | Lê e grava no banco. | Validar entrada ou aplicar regras de negócio. |
+
+- Os parâmetros de rota são validados com DTOs, assim como body e query. Por exemplo, `@Param() params: GatheredParamsDto` valida `gatheredId` com `@IsMongoId()`, e um id malformado retorna `400` antes de chegar ao service.
+- O usuário autenticado é obtido com `@CurrentUser()`, em vez de acessar `request.user` diretamente.
+- As operações por id nos repositories são restritas ao dono (`owner` nas coleções, `gathered` nos itens), de modo que um recurso de outro usuário se comporta como inexistente.
+- Classes usadas como DTOs nos controllers devem ser importadas com `import` normal, **nunca com `import type`**. Com `import type`, a classe é apagada do código compilado e o `ValidationPipe` deixa de validar a entrada.
 
 ### Como adicionar ou ampliar uma funcionalidade
 
@@ -354,16 +450,24 @@ Os testes são centralizados em `test/`, fora do código de produção. Os teste
 
 ```text
 test/
-├── e2e/
 ├── factories/
 │   └── user.factory.ts
-├── integration/
-└── unit/
-    └── features/
-        ├── auth/
-        └── user/
-            └── services/
-                └── user.service.spec.ts
+├── unit/
+│   └── features/
+│       ├── auth/
+│       │   ├── decorators/
+│       │   ├── services/
+│       │   └── strategies/
+│       ├── gathered/
+│       │   ├── dto/
+│       │   ├── repositories/
+│       │   └── schemas/
+│       └── user/
+│           ├── repositories/
+│           ├── schemas/
+│           └── services/
+│               └── user.service.spec.ts
+└── app.e2e-spec.ts
 ```
 
 ### Categorias de testes
@@ -372,10 +476,21 @@ test/
 |---|---|---|---|
 | Testes unitários | `test/unit/features/` | Testar classes das funcionalidades isoladamente. Exemplos: criação de usuário, tratamento de duplicidade, normalização de e-mail e username, resultados de busca e decisões de autenticação. | Usam mocks das dependências injetadas, como repositories, hashers e serviços de tokens. Os testes dos services de funcionalidades não devem exigir MongoDB, servidor HTTP ou serviços externos. |
 | Testes de integração | `test/integration/` | Verificar a colaboração entre componentes reais, como repository e MongoDB de teste, incluindo schemas, consultas, índices e persistência. | Usam dependências controladas e banco de dados isolado quando necessário. |
-| Testes E2E | `test/e2e/` | Verificar fluxos HTTP completos, como cadastro, login, acesso autenticado, validação de DTOs e respostas de erro. | Inicializam a aplicação e usam dados isolados. As requisições HTTP podem ser enviadas com `supertest`. |
+| Testes E2E | `test/**/*.e2e-spec.ts` | Verificar fluxos HTTP completos, como cadastro, login, acesso autenticado, validação de DTOs e respostas de erro. | Inicializam a aplicação e usam dados isolados. As requisições HTTP podem ser enviadas com `supertest`. |
 | Factories | `test/factories/` | Gerar dados reutilizáveis e previsíveis. Por exemplo, `makeUser()` cria objetos de usuário e permite sobrescrever campos específicos. Factories são recursos auxiliares, não uma categoria independente de testes. | Não acessam banco, rede ou serviços externos. |
 
+O diretório `test/integration/` ainda não existe; crie-o ao adicionar os primeiros testes de integração. Os testes E2E são identificados pelo sufixo `.e2e-spec.ts` e executados com `npm run test:e2e`, que usa o `vitest.config.e2e.ts`.
+
 O projeto utiliza Vitest. Os testes unitários dos services de funcionalidades usam mocks criados com `vi.fn()` para isolar suas dependências.
+
+Além dos services, os testes unitários também cobrem:
+
+- Repositories, com o model do Mongoose mockado, verificando os filtros, a ordenação e as opções enviadas em cada consulta.
+- Schemas, instanciando documentos em memória com uma instância isolada de `Mongoose` e verificando valores padrão, normalização e erros de `validateSync()`, sem conectar ao MongoDB.
+- DTOs, por meio de um `ValidationPipe` real com as mesmas opções do `main.ts`, para que os testes reproduzam o que acontece em uma requisição.
+- Decorators, testando a função passada ao `createParamDecorator`.
+
+Algumas propriedades decoradas com tipos não primitivos (enums e `Map`) estão envolvidas por `/* v8 ignore start/stop */`. O transformador do Vitest gera, nos metadados do decorator dessas propriedades, um desvio de fallback que nunca executa e que não é código do projeto.
 
 ### Comandos
 
@@ -432,6 +547,7 @@ import { makeUser } from '@test/factories/user.factory.js';
 - Testes de integração e E2E devem usar dados isolados e nunca acessar o banco de desenvolvimento.
 - Regras de negócio novas ou alteradas devem possuir testes adequados.
 - Testes E2E devem cobrir os fluxos críticos de autenticação e rotas privadas.
+
 ## ✅ Linting e Validação de Alterações
 
 Toda alteração deve passar pelo lint e pelos testes automatizados antes de ser enviada ao repositório ou integrada à branch principal de desenvolvimento.
