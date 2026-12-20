@@ -8,6 +8,7 @@ import {
   GatheredItemSchema,
 } from './schemas/gathered-item.schema.js';
 import { Gathered, GatheredSchema } from './schemas/gathered.schema.js';
+import { GatheredService } from './services/gathered.service.js';
 
 @Module({
   imports: [
@@ -16,7 +17,7 @@ import { Gathered, GatheredSchema } from './schemas/gathered.schema.js';
       { name: GatheredItem.name, schema: GatheredItemSchema },
     ]),
   ],
-  providers: [GatheredRepository, GatheredItemRepository],
+  providers: [GatheredService, GatheredRepository, GatheredItemRepository],
   exports: [GatheredRepository, GatheredItemRepository],
 })
 export class GatheredModule {}

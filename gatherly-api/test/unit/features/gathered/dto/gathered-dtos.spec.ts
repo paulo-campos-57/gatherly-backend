@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { CreateGatheredDto } from '@/features/gathered/dto/create-gathered.dto.js';
 import { FindGatheredItemsQueryDto } from '@/features/gathered/dto/find-gathered-items-query.dto.js';
+import { GatheredItemDto } from '@/features/gathered/dto/gathered-item.dto.js';
 import {
   GatheredItemParamsDto,
   GatheredParamsDto,
 } from '@/features/gathered/dto/gathered-params.dto.js';
+import { UpdateGatheredDto } from '@/features/gathered/dto/update-gathered.dto.js';
 import { GatheredColumnType } from '@/features/gathered/enums/column-type.enum.js';
 
 /** Mesma configuração do pipe global em `main.ts`. */
@@ -197,5 +199,75 @@ describe('CreateGatheredDto', () => {
         columns: [column],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('UpdateGatheredDto', () => {
+  it('aceita um corpo vazio, pois todos os campos são opcionais', async () => {
+    await expect(validate(UpdateGatheredDto, 'body', {})).resolves.toEqual({});
+  });
+
+  it('remove espaços de nome e descrição e valida as colunas', async () => {
+    const dto = await validate(UpdateGatheredDto, 'body', {
+      name: '  Livros  ',
+      description: '  Lidos  ',
+      columns: [
+        { key: 'titulo', label: '  Título  ', type: GatheredColumnType.TEXT },
+      ],
+    });
+
+    expect(dto.name).toBe('Livros');
+    expect(dto.description).toBe('Lidos');
+    expect(dto.columns?.[0].label).toBe('Título');
+  });
+
+  it('rejeita nome em branco e campos que não sejam texto', async () => {
+    await expect(
+      messagesOf(
+        validate(UpdateGatheredDto, 'body', { name: '   ', description: 42 }),
+      ),
+    ).resolves.toEqual([
+      'name should not be empty',
+      'description must be shorter than or equal to 1000 characters',
+      'description must be a string',
+    ]);
+
+    await expect(
+      validate(UpdateGatheredDto, 'body', { name: 42 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejeita lista de colunas vazia, com keys repetidas ou com item nulo', async () => {
+    const column = {
+      key: 'titulo',
+      label: 'Título',
+      type: GatheredColumnType.TEXT,
+    };
+
+    for (const columns of [[], [column, column], [null]])
+      await expect(
+        validate(UpdateGatheredDto, 'body', { columns }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('GatheredItemDto', () => {
+  it('aceita um objeto de valores sem validar as colunas, que ficam a cargo do service', async () => {
+    const values = { titulo: 'Duna', paginas: 412, qualquer: true };
+
+    await expect(
+      validate(GatheredItemDto, 'body', { values }),
+    ).resolves.toEqual({ values });
+  });
+
+  it.each([
+    ['ausente', {}],
+    ['nulo', { values: null }],
+    ['lista', { values: ['Duna'] }],
+    ['texto', { values: 'Duna' }],
+  ])('rejeita values %s', async (_label, body) => {
+    await expect(
+      messagesOf(validate(GatheredItemDto, 'body', body)),
+    ).resolves.toEqual(['values must be an object']);
   });
 });
