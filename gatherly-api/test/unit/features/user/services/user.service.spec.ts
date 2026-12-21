@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -242,7 +246,7 @@ describe('UserService', () => {
       userRepositoryMock.update.mockResolvedValue(updatedUser);
 
       const id = user.id.toString();
-      const result = await userService.update(id, dto);
+      const result = await userService.update(id, id, dto);
 
       expect(userRepositoryMock.update).toHaveBeenCalledWith(id, {
         name: 'Paulo Campos Atualizado',
@@ -268,8 +272,21 @@ describe('UserService', () => {
       userRepositoryMock.update.mockResolvedValue(null);
 
       await expect(
-        userService.update(id, { name: 'Novo nome' }),
+        userService.update(id, id, { name: 'Novo nome' }),
       ).rejects.toThrow(new NotFoundException('Usuário não encontrado'));
+    });
+
+    it('deve lançar ForbiddenException ao tentar atualizar a conta de outro usuário', async () => {
+      const requesterId = 'c1b9e4ec-6e65-4cd2-829b-9163a57a1247';
+      const id = '2e7ac8a0-ec8c-4b6f-9623-f3c90f0e4f1f';
+
+      await expect(
+        userService.update(requesterId, id, { name: 'Invasor' }),
+      ).rejects.toThrow(
+        new ForbiddenException('Você só pode alterar a sua própria conta'),
+      );
+
+      expect(userRepositoryMock.update).not.toHaveBeenCalled();
     });
   });
 
@@ -280,7 +297,7 @@ describe('UserService', () => {
 
       userRepositoryMock.delete.mockResolvedValue(user);
 
-      await expect(userService.remove(id)).resolves.toBeUndefined();
+      await expect(userService.remove(id, id)).resolves.toBeUndefined();
 
       expect(userRepositoryMock.delete).toHaveBeenCalledWith(id);
     });
@@ -290,9 +307,20 @@ describe('UserService', () => {
 
       userRepositoryMock.delete.mockResolvedValue(null);
 
-      await expect(userService.remove(id)).rejects.toThrow(
+      await expect(userService.remove(id, id)).rejects.toThrow(
         new NotFoundException('Usuário não encontrado'),
       );
+    });
+
+    it('deve lançar ForbiddenException ao tentar remover a conta de outro usuário', async () => {
+      const requesterId = 'c1b9e4ec-6e65-4cd2-829b-9163a57a1247';
+      const id = '2e7ac8a0-ec8c-4b6f-9623-f3c90f0e4f1f';
+
+      await expect(userService.remove(requesterId, id)).rejects.toThrow(
+        new ForbiddenException('Você só pode alterar a sua própria conta'),
+      );
+
+      expect(userRepositoryMock.delete).not.toHaveBeenCalled();
     });
   });
 

@@ -149,12 +149,15 @@ Routes marked with 🔒 require the `Authorization: Bearer <token>` header, with
 | Method | Route | Description | Success |
 |---|---|---|---|
 | `POST` | `/users` | Creates a user. | `201` |
-| `GET` | `/users` | Lists users. | `200` |
-| `GET` | `/users/search?query=` | Searches users by id, email, username, or name. | `200` |
+| `GET` | `/users` 🔒 | Lists users. | `200` |
+| `GET` | `/users/search?query=` 🔒 | Searches users by id, email, username, or name. | `200` |
 | `GET` | `/users/me` 🔒 | Returns the authenticated user. | `200` |
-| `GET` | `/users/:id` | Returns a user by UUID. | `200` |
-| `PATCH` | `/users/:id` | Updates a user. | `200` |
-| `DELETE` | `/users/:id` | Removes a user. | `204` |
+| `GET` | `/users/:id` 🔒 | Returns a user by UUID. | `200` |
+| `PATCH` | `/users/:id` 🔒 | Updates the authenticated user's own account. | `200` |
+| `DELETE` | `/users/:id` 🔒 | Removes the authenticated user's own account. | `204` |
+
+- `POST /users` is public so that new users can register.
+- `PATCH` and `DELETE` on `/users/:id` only accept the authenticated user's own id; any other id returns `403`.
 
 ### Collections (gathered)
 
@@ -510,12 +513,15 @@ Rotas marcadas com 🔒 exigem o cabeçalho `Authorization: Bearer <token>`, com
 | Método | Rota | Descrição | Sucesso |
 |---|---|---|---|
 | `POST` | `/users` | Cria um usuário. | `201` |
-| `GET` | `/users` | Lista os usuários. | `200` |
-| `GET` | `/users/search?query=` | Busca usuários por id, e-mail, username ou nome. | `200` |
+| `GET` | `/users` 🔒 | Lista os usuários. | `200` |
+| `GET` | `/users/search?query=` 🔒 | Busca usuários por id, e-mail, username ou nome. | `200` |
 | `GET` | `/users/me` 🔒 | Retorna o usuário autenticado. | `200` |
-| `GET` | `/users/:id` | Retorna um usuário pelo UUID. | `200` |
-| `PATCH` | `/users/:id` | Atualiza um usuário. | `200` |
-| `DELETE` | `/users/:id` | Remove um usuário. | `204` |
+| `GET` | `/users/:id` 🔒 | Retorna um usuário pelo UUID. | `200` |
+| `PATCH` | `/users/:id` 🔒 | Atualiza a própria conta do usuário autenticado. | `200` |
+| `DELETE` | `/users/:id` 🔒 | Remove a própria conta do usuário autenticado. | `204` |
+
+- `POST /users` é público, para permitir o cadastro de novos usuários.
+- `PATCH` e `DELETE` em `/users/:id` só aceitam o id do próprio usuário autenticado; qualquer outro id retorna `403`.
 
 ### Coleções (gathered)
 

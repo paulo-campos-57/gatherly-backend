@@ -23,9 +23,11 @@ import type { AuthenticatedUser } from '../../auth/types/authenticated-user.type
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 
+/* v8 ignore start -- @preserve */
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) {}
+  /* v8 ignore stop -- @preserve */
 
   @Post()
   create(@Body() dto: CreateUserDTO) {
@@ -33,11 +35,13 @@ export class UserController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard)
   findAll() {
     return this.userService.findAll();
   }
 
   @Get('search')
+  @UseGuards(JwtAuthGuard)
   search(@Query() dto: SearchUserDto) {
     return this.userService.search(dto.query);
   }
@@ -49,21 +53,28 @@ export class UserController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard)
   findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.userService.findOne(id);
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard)
   update(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateUserDto,
   ) {
-    return this.userService.update(id, dto);
+    return this.userService.update(user.id, id, dto);
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.userService.remove(id);
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.userService.remove(user.id, id);
   }
 }

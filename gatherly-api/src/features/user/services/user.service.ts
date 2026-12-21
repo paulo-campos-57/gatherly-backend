@@ -1,6 +1,7 @@
 import {
   NotFoundException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
 } from '@nestjs/common';
@@ -49,6 +50,11 @@ export class UserService {
     if (conflictCondition)
       throw new ConflictException('E-mail ou username já está em uso');
   }
+
+  private ensureOwnAccount(requesterId: string, id: string): void {
+    if (requesterId !== id)
+      throw new ForbiddenException('Você só pode alterar a sua própria conta');
+  }
   //#endregion
 
   //#region Public methods
@@ -92,7 +98,9 @@ export class UserService {
     return this.toResponse(user);
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto) {
+  async update(requesterId: string, id: string, updateUserDto: UpdateUserDto) {
+    this.ensureOwnAccount(requesterId, id);
+
     const data: UpdateUserDto = { ...updateUserDto };
 
     if (data.email !== undefined) data.email = data.email.trim().toLowerCase();
@@ -112,7 +120,9 @@ export class UserService {
     }
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(requesterId: string, id: string): Promise<void> {
+    this.ensureOwnAccount(requesterId, id);
+
     const user = await this.userRepository.delete(id);
 
     if (!user) throw new NotFoundException('Usuário não encontrado');
