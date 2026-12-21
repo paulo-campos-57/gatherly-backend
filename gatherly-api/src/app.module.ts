@@ -4,8 +4,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AppConfigModule } from './config/config.module.js';
 
-import { UserModule } from './user/user.module.js';
-import { AuthModule } from './auth/auth.module.js';
+import { UserModule } from './features/user/user.module.js';
+import { AuthModule } from './features/auth/auth.module.js';
+import { GatheredModule } from './features/gathered/gathered.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { AuthModule } from './auth/auth.module.js';
 
     UserModule,
     AuthModule,
+    GatheredModule,
   ],
 })
 export class AppModule {}
