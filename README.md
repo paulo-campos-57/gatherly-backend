@@ -29,10 +29,12 @@ gatherly-api/
 │   │   │   ├── types/
 │   │   │   └── auth.module.ts
 │   │   ├── gathered/
+│   │   │   ├── controllers/
 │   │   │   ├── dto/
 │   │   │   ├── enums/
 │   │   │   ├── repositories/
 │   │   │   ├── schemas/
+│   │   │   ├── services/
 │   │   │   └── gathered.module.ts
 │   │   └── user/
 │   │       ├── controllers/
@@ -132,6 +134,50 @@ Keep feature-specific code inside its feature. Use `common/` only for genuinely 
 
 Preserve this modular structure. Do not introduce entities, ports, adapters, or use-case layers by default.
 
+## 🔌 API Routes
+
+Routes marked with 🔒 require the `Authorization: Bearer <token>` header, with the token returned by `POST /auth/login`.
+
+### Auth
+
+| Method | Route | Description | Success |
+|---|---|---|---|
+| `POST` | `/auth/login` | Authenticates the user and returns the access token. | `200` |
+
+### Users
+
+| Method | Route | Description | Success |
+|---|---|---|---|
+| `POST` | `/users` | Creates a user. | `201` |
+| `GET` | `/users` | Lists users. | `200` |
+| `GET` | `/users/search?query=` | Searches users by id, email, username, or name. | `200` |
+| `GET` | `/users/me` 🔒 | Returns the authenticated user. | `200` |
+| `GET` | `/users/:id` | Returns a user by UUID. | `200` |
+| `PATCH` | `/users/:id` | Updates a user. | `200` |
+| `DELETE` | `/users/:id` | Removes a user. | `204` |
+
+### Collections (gathered)
+
+All collection routes require authentication 🔒 and only access collections owned by the authenticated user. A collection belonging to another user returns `404`.
+
+| Method | Route | Description | Success |
+|---|---|---|---|
+| `POST` | `/gathered` | Creates a collection with a name, an optional description, and its columns. | `201` |
+| `GET` | `/gathered` | Lists the user's collections, newest first. | `200` |
+| `GET` | `/gathered/:gatheredId` | Returns a collection. | `200` |
+| `PATCH` | `/gathered/:gatheredId` | Updates the name, description, or columns. Removing a column deletes its values from every item. | `200` |
+| `DELETE` | `/gathered/:gatheredId` | Removes the collection and all of its items. | `204` |
+| `POST` | `/gathered/:gatheredId/items` | Creates an item in the collection. | `201` |
+| `GET` | `/gathered/:gatheredId/items` | Lists the collection's items, newest first, with cursor pagination. | `200` |
+| `GET` | `/gathered/:gatheredId/items/:itemId` | Returns an item. | `200` |
+| `PUT` | `/gathered/:gatheredId/items/:itemId` | Replaces all of the item's values. | `200` |
+| `DELETE` | `/gathered/:gatheredId/items/:itemId` | Removes an item. | `204` |
+
+- Item values are sent as `{ "values": { "<column key>": <value> } }` and are validated against the collection columns: `text` accepts strings, `number` accepts finite numbers, `boolean` accepts booleans, and `date` accepts ISO 8601 dates. Invalid values, missing required columns, and unknown columns return `422` with every error in a single response.
+- The type of an existing column cannot be changed (`422`). To change it, remove the column and create a new one.
+- The item listing accepts `limit` (1 to 100, default 20). The response has the format `{ "items": [...], "nextCursor": { "afterId", "afterCreatedAt" } }`; to load the next page, send `afterId` and `afterCreatedAt` from `nextCursor` as query parameters. On the last page, `nextCursor` is `null`.
+- Malformed ids in route params return `400`.
+
 ## 🧪 Tests
 
 Tests are centralized in `test/`, outside production code. Unit tests mirror the feature organization under `src/features/`.
@@ -139,6 +185,7 @@ Tests are centralized in `test/`, outside production code. Unit tests mirror the
 ```text
 test/
 ├── factories/
+│   ├── gathered.factory.ts
 │   └── user.factory.ts
 ├── unit/
 │   └── features/
@@ -147,9 +194,11 @@ test/
 │       │   ├── services/
 │       │   └── strategies/
 │       ├── gathered/
+│       │   ├── controllers/
 │       │   ├── dto/
 │       │   ├── repositories/
-│       │   └── schemas/
+│       │   ├── schemas/
+│       │   └── services/
 │       └── user/
 │           ├── repositories/
 │           ├── schemas/
@@ -341,10 +390,12 @@ gatherly-api/
 │   │   │   ├── types/
 │   │   │   └── auth.module.ts
 │   │   ├── gathered/
+│   │   │   ├── controllers/
 │   │   │   ├── dto/
 │   │   │   ├── enums/
 │   │   │   ├── repositories/
 │   │   │   ├── schemas/
+│   │   │   ├── services/
 │   │   │   └── gathered.module.ts
 │   │   └── user/
 │   │       ├── controllers/
@@ -444,6 +495,50 @@ Mantenha o código específico dentro da funcionalidade correspondente. Use `com
 
 Preserve essa estrutura modular. Não introduza, por padrão, camadas de entities, ports, adapters ou use cases.
 
+## 🔌 Rotas da API
+
+Rotas marcadas com 🔒 exigem o cabeçalho `Authorization: Bearer <token>`, com o token retornado por `POST /auth/login`.
+
+### Autenticação
+
+| Método | Rota | Descrição | Sucesso |
+|---|---|---|---|
+| `POST` | `/auth/login` | Autentica o usuário e retorna o token de acesso. | `200` |
+
+### Usuários
+
+| Método | Rota | Descrição | Sucesso |
+|---|---|---|---|
+| `POST` | `/users` | Cria um usuário. | `201` |
+| `GET` | `/users` | Lista os usuários. | `200` |
+| `GET` | `/users/search?query=` | Busca usuários por id, e-mail, username ou nome. | `200` |
+| `GET` | `/users/me` 🔒 | Retorna o usuário autenticado. | `200` |
+| `GET` | `/users/:id` | Retorna um usuário pelo UUID. | `200` |
+| `PATCH` | `/users/:id` | Atualiza um usuário. | `200` |
+| `DELETE` | `/users/:id` | Remove um usuário. | `204` |
+
+### Coleções (gathered)
+
+Todas as rotas de coleções exigem autenticação 🔒 e só acessam coleções do usuário autenticado. Uma coleção de outro usuário retorna `404`.
+
+| Método | Rota | Descrição | Sucesso |
+|---|---|---|---|
+| `POST` | `/gathered` | Cria uma coleção com nome, descrição opcional e suas colunas. | `201` |
+| `GET` | `/gathered` | Lista as coleções do usuário, da mais recente para a mais antiga. | `200` |
+| `GET` | `/gathered/:gatheredId` | Retorna uma coleção. | `200` |
+| `PATCH` | `/gathered/:gatheredId` | Atualiza nome, descrição ou colunas. Remover uma coluna apaga seus valores em todos os itens. | `200` |
+| `DELETE` | `/gathered/:gatheredId` | Remove a coleção e todos os seus itens. | `204` |
+| `POST` | `/gathered/:gatheredId/items` | Cria um item na coleção. | `201` |
+| `GET` | `/gathered/:gatheredId/items` | Lista os itens da coleção, do mais recente para o mais antigo, com paginação por cursor. | `200` |
+| `GET` | `/gathered/:gatheredId/items/:itemId` | Retorna um item. | `200` |
+| `PUT` | `/gathered/:gatheredId/items/:itemId` | Substitui todos os valores do item. | `200` |
+| `DELETE` | `/gathered/:gatheredId/items/:itemId` | Remove um item. | `204` |
+
+- Os valores dos itens são enviados como `{ "values": { "<key da coluna>": <valor> } }` e validados contra as colunas da coleção: `text` aceita textos, `number` aceita números finitos, `boolean` aceita booleanos e `date` aceita datas ISO 8601. Valores inválidos, colunas obrigatórias ausentes e colunas inexistentes retornam `422`, com todos os erros em uma única resposta.
+- O tipo de uma coluna existente não pode ser alterado (`422`). Para mudá-lo, remova a coluna e crie uma nova.
+- A listagem de itens aceita `limit` (de 1 a 100, padrão 20). A resposta tem o formato `{ "items": [...], "nextCursor": { "afterId", "afterCreatedAt" } }`; para carregar a próxima página, envie `afterId` e `afterCreatedAt` do `nextCursor` como parâmetros de query. Na última página, `nextCursor` é `null`.
+- Ids malformados nos parâmetros de rota retornam `400`.
+
 ## 🧪 Testes
 
 Os testes são centralizados em `test/`, fora do código de produção. Os testes unitários espelham a organização das funcionalidades em `src/features/`.
@@ -451,6 +546,7 @@ Os testes são centralizados em `test/`, fora do código de produção. Os teste
 ```text
 test/
 ├── factories/
+│   ├── gathered.factory.ts
 │   └── user.factory.ts
 ├── unit/
 │   └── features/
@@ -459,9 +555,11 @@ test/
 │       │   ├── services/
 │       │   └── strategies/
 │       ├── gathered/
+│       │   ├── controllers/
 │       │   ├── dto/
 │       │   ├── repositories/
-│       │   └── schemas/
+│       │   ├── schemas/
+│       │   └── services/
 │       └── user/
 │           ├── repositories/
 │           ├── schemas/
