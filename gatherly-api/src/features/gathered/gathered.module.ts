@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { GatheredController } from './controllers/gathered.controller.js';
 import { GatheredItemRepository } from './repositories/gathered-item.repository.js';
 import { GatheredRepository } from './repositories/gathered.repository.js';
 import {
@@ -17,6 +18,7 @@ import { GatheredService } from './services/gathered.service.js';
       { name: GatheredItem.name, schema: GatheredItemSchema },
     ]),
   ],
+  controllers: [GatheredController],
   providers: [GatheredService, GatheredRepository, GatheredItemRepository],
   exports: [GatheredRepository, GatheredItemRepository],
 })
